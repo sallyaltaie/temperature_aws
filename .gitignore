@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Arduino / PlatformIO build output
+build/
+.pio/
+
+# Compiled firmware and intermediate files
+*.o
+*.a
+*.elf
+*.hex
+*.bin
+*.map
+*.uf2
+
+# Local AWS IoT credentials and certificates
+/AwsConfig.h
