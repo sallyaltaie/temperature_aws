@@ -6,6 +6,8 @@
 #include <math.h>
 #include "AwsConfig.h"
 #include <time.h>
+#include <ArduinoJson.h>
+#include <atomic>
 
 namespace {
   ESP32MQTTClient mqttClient;
@@ -13,6 +15,8 @@ namespace {
 
   bool configured = false;
   bool started = false;
+
+  std::atomic<unsigned long> measurementIntervalMs{60000};
 
   // Escape text before inserting it into JSON.
   String escapeJson(const String& value) {
@@ -43,6 +47,11 @@ namespace {
 }
 
 namespace MqttTelemetry {
+
+  unsigned long getMeasurementInterval() {
+  return measurementIntervalMs.load();
+}
+
     void begin(DeviceSettings& settings) {
     configuration = &settings;
 
@@ -144,13 +153,51 @@ namespace MqttTelemetry {
   }
 }
 
-// Called by the library when the client connects.
 void onMqttConnect(esp_mqtt_client_handle_t client) {
   if (!mqttClient.isMyTurn(client)) {
     return;
   }
 
   Serial.println("MQTT connected.");
+
+  mqttClient.subscribe(
+      "$aws/things/sensor-c101-temp-01/shadow/update/delta",
+      [](const std::string &payload) {
+        JsonDocument document;
+
+        DeserializationError error =
+            deserializeJson(document, payload.c_str());
+
+        if (error) {
+          Serial.println("Could not read shadow JSON.");
+          return;
+        }
+
+        JsonVariant interval =
+            document["state"]["intervalSeconds"];
+
+        // Ignorera meddelanden utan ett positivt heltal.
+        if (!interval.is<unsigned long>()) {
+          return;
+        }
+
+        const unsigned long seconds =
+            interval.as<unsigned long>();
+
+        if (seconds < 10 || seconds > 3600) {
+          Serial.println(
+              "Interval must be between 10 and 3600 seconds."
+          );
+          return;
+        }
+
+        measurementIntervalMs.store(seconds * 1000UL);
+
+        Serial.print("New measurement interval: ");
+        Serial.print(seconds);
+        Serial.println(" seconds.");
+      }
+  );
 }
 
 // Forward MQTT events to the library.

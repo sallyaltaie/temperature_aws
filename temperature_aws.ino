@@ -21,7 +21,7 @@ ConfigWebServer configWebServer(
 // Use GPIO48 on the ESP32-S3 connected to the DHT11.
 TemperatureSensor temperatureSensor(48, DHT11);
 
-constexpr unsigned long MeasurementInterval = 60000;
+// constexpr unsigned long MeasurementInterval = 60000;
 unsigned long lastMeasurement = 0;
 
 void setup() {
@@ -64,9 +64,10 @@ void loop() {
 
   const unsigned long now = millis();
 
-  if (now - lastMeasurement < MeasurementInterval) {
-    return;
-  }
+  if (now - lastMeasurement <
+    MqttTelemetry::getMeasurementInterval()) {
+  return;
+}
 
   lastMeasurement = now;
 
