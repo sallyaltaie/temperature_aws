@@ -49,13 +49,13 @@ namespace {
 namespace MqttTelemetry {
 
   unsigned long getMeasurementInterval() {
-  return measurementIntervalMs.load();
-}
+    return measurementIntervalMs.load();
+  }
 
-    void begin(DeviceSettings& settings) {
+  void begin(DeviceSettings& settings) {
     configuration = &settings;
 
-    // Använd samma identitet och topic som AWS-policyn tillåter.
+    // Use the same identity and topic allowed by the AWS policy.
     settings.deviceId = AwsConfig::ClientId;
     settings.mqttHost = AwsConfig::Endpoint;
     settings.mqttPort = AwsConfig::Port;
@@ -70,7 +70,7 @@ namespace MqttTelemetry {
 
     mqttClient.setMqttClientName(AwsConfig::ClientId);
 
-    // Säker anslutning med server- och klientautentisering.
+    // Secure the connection with server and client authentication.
     mqttClient.setCaCert(AwsConfig::RootCa);
     mqttClient.setClientCert(AwsConfig::DeviceCertificate);
     mqttClient.setKey(AwsConfig::PrivateKey);
@@ -92,14 +92,14 @@ namespace MqttTelemetry {
     static bool timeSyncStarted = false;
 
     if (!timeSyncStarted) {
-      // Korrekt tid behövs för kontroll av TLS-certifikat.
+      // Accurate time is required to validate TLS certificates.
       configTime(0, 0, "pool.ntp.org", "time.google.com");
       timeSyncStarted = true;
 
       Serial.println("Synchronizing clock...");
     }
 
-    // Vänta på en rimlig tid utan att blockera huvudloopen.
+    // Wait for a reasonable time without blocking the main loop.
     if (time(nullptr) < 1700000000) {
       return;
     }
@@ -153,6 +153,59 @@ namespace MqttTelemetry {
   }
 }
 
+void handleShadowMessage(
+    const std::string &payload,
+    bool fullShadow
+) {
+  JsonDocument document;
+
+  if (deserializeJson(document, payload.c_str())) {
+    Serial.println("Could not read shadow JSON.");
+    return;
+  }
+
+  JsonVariant interval;
+
+  if (fullShadow) {
+    // The /get response contains the full shadow document.
+    interval = document["state"]["desired"]["intervalSeconds"];
+  } else {
+    // A delta contains only the changes.
+    interval = document["state"]["intervalSeconds"];
+  }
+
+  if (!interval.is<unsigned long>()) {
+    return;
+  }
+
+  const unsigned long seconds = interval.as<unsigned long>();
+
+  if (seconds < 10 || seconds > 3600) {
+    Serial.println("Interval must be between 10 and 3600 seconds.");
+    return;
+  }
+
+  measurementIntervalMs.store(seconds * 1000UL);
+
+  Serial.print("New measurement interval: ");
+  Serial.print(seconds);
+  Serial.println(" seconds.");
+
+  // Report the applied interval to AWS.
+  JsonDocument reported;
+  reported["state"]["reported"]["intervalSeconds"] = seconds;
+
+  String message;
+  serializeJson(reported, message);
+
+  mqttClient.publish(
+      "$aws/things/sensor-c101-temp-01/shadow/update",
+      message.c_str(),
+      0,
+      false
+  );
+}
+
 void onMqttConnect(esp_mqtt_client_handle_t client) {
   if (!mqttClient.isMyTurn(client)) {
     return;
@@ -160,53 +213,43 @@ void onMqttConnect(esp_mqtt_client_handle_t client) {
 
   Serial.println("MQTT connected.");
 
+  // Receive future changes.
   mqttClient.subscribe(
       "$aws/things/sensor-c101-temp-01/shadow/update/delta",
       [](const std::string &payload) {
-        JsonDocument document;
-
-        DeserializationError error =
-            deserializeJson(document, payload.c_str());
-
-        if (error) {
-          Serial.println("Could not read shadow JSON.");
-          return;
-        }
-
-        JsonVariant interval =
-            document["state"]["intervalSeconds"];
-
-        // Ignorera meddelanden utan ett positivt heltal.
-        if (!interval.is<unsigned long>()) {
-          return;
-        }
-
-        const unsigned long seconds =
-            interval.as<unsigned long>();
-
-        if (seconds < 10 || seconds > 3600) {
-          Serial.println(
-              "Interval must be between 10 and 3600 seconds."
-          );
-          return;
-        }
-
-        measurementIntervalMs.store(seconds * 1000UL);
-
-        Serial.print("New measurement interval: ");
-        Serial.print(seconds);
-        Serial.println(" seconds.");
+        handleShadowMessage(payload, false);
       }
   );
+
+  // Receive the saved shadow document.
+  mqttClient.subscribe(
+      "$aws/things/sensor-c101-temp-01/shadow/get/accepted",
+      [](const std::string &payload) {
+        Serial.println("Saved shadow received.");
+        handleShadowMessage(payload, true);
+      }
+  );
+
+  // Display any errors from the shadow request.
+  mqttClient.subscribe(
+      "$aws/things/sensor-c101-temp-01/shadow/get/rejected",
+      [](const std::string &payload) {
+        Serial.println("Could not get shadow:");
+        Serial.println(payload.c_str());
+      }
+  );
+
+  // Request the current shadow after subscribing to the response topics.
+  mqttClient.publish(
+      "$aws/things/sensor-c101-temp-01/shadow/get",
+      "",
+      0,
+      false
+  );
+
+  Serial.println("Requesting saved shadow...");
 }
 
-// Forward MQTT events to the library.
-#if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5, 0, 0)
-esp_err_t handleMQTT(esp_mqtt_event_handle_t event) {
-  mqttClient.onEventCallback(event);
-  return ESP_OK;
-}
-#else
 void handleMQTT(
     void* handlerArgs,
     esp_event_base_t base,
@@ -218,4 +261,3 @@ void handleMQTT(
 
   mqttClient.onEventCallback(event);
 }
-#endif
