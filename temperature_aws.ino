@@ -24,8 +24,35 @@ TemperatureSensor temperatureSensor(48, DHT11);
 // constexpr unsigned long MeasurementInterval = 60000;
 unsigned long lastMeasurement = 0;
 
+constexpr int BootButtonPin = 0;
+
+void updateBootButton() {
+  static int previousReading = HIGH;
+  static int stableState = HIGH;
+  static unsigned long lastChange = 0;
+
+  const int reading = digitalRead(BootButtonPin);
+  const unsigned long now = millis();
+
+  // Restart the debounce timer when the input changes.
+  if (reading != previousReading) {
+    lastChange = now;
+    previousReading = reading;
+  }
+
+  // Accept the new state after 50 milliseconds without changes.
+  if (now - lastChange >= 50 && reading != stableState) {
+    stableState = reading;
+
+    if (stableState == LOW) {
+      Serial.println("BOOT button pressed.");
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
+  pinMode(BootButtonPin, INPUT_PULLUP);
   delay(2000);
 
   temperatureSensor.begin();
@@ -57,6 +84,7 @@ void setup() {
 }
 
 void loop() {
+  updateBootButton();
   configWebServer.handleClient();
   
   BleConfiguration::update();
