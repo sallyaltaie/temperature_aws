@@ -7,6 +7,7 @@ An individual portfolio project for the **IoT and Cloud Services** course at Nac
 A facilities coordinator wants to check whether a classroom gets too warm or too cold during the day. They need to see the latest reading, when it arrived, and how the temperature has changed over time. During troubleshooting, an operator can shorten the measurement interval remotely and check that the device has applied it.
 
 ## Architecture
+![Temperature Monitor architecture](docs/temperature-monitor-architecture.svg)
 
 The DHT11 connects to the ESP32-S3 on GPIO48. The ESP32 connects to Wi-Fi and publishes temperature readings directly to **AWS IoT Core** over MQTT with TLS. IoT Core acts as the cloud gateway.
 
