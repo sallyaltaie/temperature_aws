@@ -46,6 +46,7 @@ void updateBootButton() {
 
     if (stableState == LOW) {
       Serial.println("BOOT button pressed.");
+      MqttTelemetry::publishButtonPressed();
     }
   }
 }

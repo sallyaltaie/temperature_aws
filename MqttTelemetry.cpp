@@ -110,6 +110,25 @@ namespace MqttTelemetry {
     Serial.println("AWS MQTT connection started.");
   }
 
+void publishButtonPressed() {
+  if (configuration == nullptr || !mqttClient.isConnected()) {
+    Serial.println("Button event not sent: MQTT is disconnected.");
+    return;
+  }
+
+  String topic = "events/";
+  topic += configuration->deviceId;
+  topic += "/button";
+
+  JsonDocument event;
+  event["deviceId"] = configuration->deviceId;
+  event["event"] = "button_pressed";
+
+  String payload;
+  serializeJson(event, payload);
+
+  mqttClient.publish(topic.c_str(), payload.c_str(), 0, false);
+}
   void publishTemperature(float temperature) {
     if (configuration == nullptr || !isfinite(temperature)) {
       return;

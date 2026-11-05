@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature Monitor</title>
+<style>
+:root{color-scheme:dark;--ink:#f0f5ff;--muted:#a1b4cf;--line:#263950;--accent:#5eeac4}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top right,#173351,transparent 54%),#0b1524;color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+main{width:min(100% - 2rem,1050px);margin:auto;padding:clamp(2rem,7vw,5rem) 0}
+header{display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.75rem}
+.eyebrow,.label{color:var(--accent);font-size:.73rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase}
+h1,h2,p{margin:0}h1{font-size:clamp(2rem,6vw,3.65rem);line-height:1.1;letter-spacing:-.045em;margin:.4rem 0 .55rem}h2{font-size:1.25rem}
+.muted,figcaption{color:var(--muted);font-size:.9rem}
+button{background:var(--accent);color:#09261f;border:0;border-radius:.65rem;padding:.75rem 1rem;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
+.card{background:#112137;border:1px solid var(--line);border-radius:1rem;padding:clamp(1rem,3vw,1.6rem);box-shadow:0 14px 36px #0002}
+.metrics{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:1rem;margin-bottom:1rem}
+.metric{font-size:clamp(1.65rem,4vw,2.6rem);font-weight:700;letter-spacing:-.04em;margin:.25rem 0;font-variant-numeric:tabular-nums}
+.metrics .card:first-child{background:linear-gradient(135deg,#183e44,#112137 85%)}
+#status{margin:0 0 1rem;min-height:1.5em}
+#status[data-error]{color:#ffb6a6}
+figure{margin:1rem 0 0}svg{width:100%;display:block}figcaption{margin-top:.8rem}
+svg text{fill:var(--muted);font:14px system-ui,sans-serif}
+footer{margin-top:1.2rem;color:var(--muted);font-size:.85rem}
+@media(max-width:600px){.metrics{grid-template-columns:1fr 1fr}.metrics .card:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <p class="eyebrow">IoT telemetry</p>
+    <h1>Temperature Monitor</h1>
+    <p class="muted">ESP32 sensor readings from AWS</p>
+  </div>
+  <button type="button" id="refresh">Refresh readings</button>
+</header>
+<p id="status" class="muted" role="status">Loading readings…</p>
+<section class="metrics" aria-label="Measurement summary">
+  <article class="card"><p class="label">Latest reading</p><p class="metric" id="latest">—</p><p class="muted" id="received">Awaiting sensor data</p></article>
+  <article class="card"><p class="label">Low</p><p class="metric" id="low">—</p><p class="muted">In the displayed readings</p></article>
+  <article class="card"><p class="label">High</p><p class="metric" id="high">—</p><p class="muted">In the displayed readings</p></article>
+</section>
+<section class="card" aria-labelledby="history">
+  <h2 id="history">Temperature history</h2>
+  <p class="muted">Recent measurements by reception time</p>
+  <figure>
+    <svg id="chart" viewBox="0 0 720 280" role="img" aria-label="Temperature history chart" hidden></svg>
+    <figcaption id="period">Awaiting sensor data</figcaption>
+  </figure>
+</section>
+<footer>Device <span id="device">sensor-c101-temp-01</span> · Times shown in your browser’s local time</footer>
+</main>
+<script>
+const apiUrl = "https://xa6v4x8h7e.execute-api.eu-central-1.amazonaws.com/measurements";
+const byId = id => document.getElementById(id);
+const numberFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short"
+});
+
+function drawHistory(readings, minimum, maximum, unit) {
+  const chart = byId("chart");
+  chart.replaceChildren();
+  chart.hidden = false;
+  const first = readings[0].receivedAt;
+  const last = readings.at(-1).receivedAt;
+  const duration = last - first;
+  const padding = Math.max((maximum - minimum) * 0.12, 0.5);
+  const lower = minimum - padding;
+  const upper = maximum + padding;
+  const x = time => duration ? 76 + (time - first) / duration * 622 : 387;
+  const y = value => 225 - (value - lower) / (upper - lower) * 200;
+
+  function add(tag, attributes, label) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) {
+      element.setAttribute(key, value);
+    }
+    if (label !== undefined) element.textContent = label;
+    chart.append(element);
+    return element;
+  }
+
+  for (let i = 0; i <= 4; i++) {
+    const value = lower + i / 4 * (upper - lower);
+    const row = y(value);
+    add("line", { x1: 76, x2: 698, y1: row, y2: row, stroke: "#263950" });
+    add("text", { x: 67, y: row + 5, "text-anchor": "end" },
+      numberFormat.format(value) + " " + unit);
+  }
+
+  const points = readings.map(reading => x(reading.receivedAt) + "," + y(reading.value));
+  add("polyline", { points: points.join(" "), fill: "none", stroke: "#5eeac4",
+    "stroke-width": 3, "stroke-linejoin": "round" });
+
+  for (const reading of readings) {
+    const point = add("circle", {
+      cx: x(reading.receivedAt), cy: y(reading.value), r: 3, fill: "#5eeac4"
+    });
+    const tooltip = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    tooltip.textContent = dateFormat.format(reading.receivedAt) + " · " +
+      numberFormat.format(reading.value) + " " + unit;
+    point.append(tooltip);
+  }
+
+  add("text", { x: 76, y: 254 }, dateFormat.format(first));
+  if (duration) add("text", { x: 698, y: 254, "text-anchor": "end" }, dateFormat.format(last));
+}
+
+async function loadReadings() {
+  const status = byId("status");
+  const refresh = byId("refresh");
+  refresh.disabled = true;
+  status.removeAttribute("data-error");
+  status.textContent = "Loading readings…";
+
+  try {
+    if (apiUrl === "YOUR_MEASUREMENTS_API_URL") {
+      throw new Error("Set apiUrl in index.html to your AWS /measurements URL.");
+    }
+    const response = await fetch(apiUrl);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+
+    const readings = await response.json();
+    if (!Array.isArray(readings) || readings.some(reading =>
+      !reading || !Number.isFinite(reading.value) || !Number.isFinite(reading.receivedAt) ||
+      typeof reading.unit !== "string" || typeof reading.deviceId !== "string")) {
+      throw new Error("The API returned an unexpected response.");
+    }
+
+    if (readings.length === 0) {
+      for (const id of ["latest", "low", "high"]) byId(id).textContent = "—";
+      byId("received").textContent = "Awaiting sensor data";
+      byId("chart").hidden = true;
+      byId("period").textContent = "No measurements to plot.";
+      status.textContent = "No readings have been recorded yet.";
+      return;
+    }
+
+    readings.sort((a, b) => a.receivedAt - b.receivedAt);
+    const latest = readings.at(-1);
+    const values = readings.map(reading => reading.value);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const format = value => numberFormat.format(value) + " " + latest.unit;
+
+    byId("latest").textContent = format(latest.value);
+    byId("low").textContent = format(low);
+    byId("high").textContent = format(high);
+    byId("received").textContent = "Received " + dateFormat.format(latest.receivedAt);
+    byId("device").textContent = latest.deviceId;
+    drawHistory(readings, low, high, latest.unit);
+    byId("period").textContent = readings.length + " readings · " + format(low) + " to " + format(high);
+    status.textContent = "Readings loaded";
+  } catch (error) {
+    status.setAttribute("data-error", "");
+    status.textContent = "Could not load readings. " + error.message;
+  } finally {
+    refresh.disabled = false;
+  }
+}
+
+byId("refresh").addEventListener("click", loadReadings);
+loadReadings();
+</script>
+</body>
+</html>
