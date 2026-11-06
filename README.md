@@ -71,6 +71,13 @@ Open `http://localhost:8000`. For the hosted dashboard, Amplify uses `dashboard`
 
 **Visualization.** The custom dashboard is built around a single task: checking one room's latest temperature and recent history. A tool such as Grafana would be an alternative if the operators needed more configurable views across many rooms.
 
----
+### S3 archive test
 
-Course: IoT and Cloud Services · Nackademin · IOT25
+I added a separate AWS IoT Core rule to archive raw MQTT telemetry in a
+private Amazon S3 bucket. I verified the flow by downloading a timestamped
+JSON file containing a 25.3 °C reading from `sensor-c101-temp-01`.
+
+DynamoDB serves the dashboard because the API can query readings by device
+and timestamp. S3 stores the original MQTT payloads as files for archiving.
+
+![Temperature reading saved as JSON in Amazon S3](images/s3-archive-test.png)
