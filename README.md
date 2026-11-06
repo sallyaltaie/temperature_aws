@@ -81,3 +81,6 @@ DynamoDB serves the dashboard because the API can query readings by device
 and timestamp. S3 stores the original MQTT payloads as files for archiving.
 
 ![Temperature reading saved as JSON in Amazon S3](images/s3-archive-test.png)
+
+### Author 
+Sally Altaie
