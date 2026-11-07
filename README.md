@@ -1,86 +1,72 @@
 # Temperature Monitor
 
-An individual portfolio project for the **IoT and Cloud Services** course at Nackademin. An ESP32-S3 collects temperature readings from a DHT11 sensor, sends them to AWS, and displays the latest reading and recent history on a web dashboard.
+I built a classroom temperature monitor with an ESP32-S3 and a DHT11 sensor. A web dashboard shows the latest reading and recent history. Temperatures above 25 °C trigger a Discord alert, and the measurement interval can be changed remotely through AWS Device Shadow.
 
-## Use case
+## How it works
 
-A facilities coordinator wants to check whether a classroom gets too warm or too cold during the day. They need to see the latest reading, when it arrived, and how the temperature has changed over time. During troubleshooting, an operator can shorten the measurement interval remotely and check that the device has applied it.
-
-## Architecture
 ![Temperature Monitor architecture](docs/temperature-monitor-architecture.svg)
 
-The DHT11 connects to the ESP32-S3 on GPIO48. The ESP32 connects to Wi-Fi and publishes temperature readings directly to **AWS IoT Core** over MQTT with TLS. IoT Core acts as the cloud gateway.
+The DHT11 connects to GPIO48 on the ESP32-S3. The ESP32 publishes JSON readings over Wi-Fi to AWS IoT Core using MQTT with TLS.
 
-1. The ESP32 publishes JSON containing the device ID, temperature, and unit.
-2. An IoT Rule adds a reception timestamp and writes each reading to the `TemperatureMeasurements` DynamoDB table.
-3. The `GetTemperatureMeasurements` Lambda function queries the latest 50 readings for the sensor using `deviceId` as the partition key and `receivedAt` as the sort key. It returns the readings in chronological order.
-4. The dashboard, hosted on AWS Amplify, requests the readings through `GET /measurements` in API Gateway. It displays the latest reading, the lowest and highest values in the returned data, and a history chart. **Refresh readings** makes a new request.
+- **Temperature history.** An IoT rule adds a reception timestamp and saves each reading in DynamoDB. The table uses `deviceId` as its partition key and `receivedAt` as its numeric sort key.
+- **Dashboard.** API Gateway calls the `GetTemperatureMeasurements` Lambda function, which queries the latest 50 readings. The dashboard is hosted on Amplify and displays the latest value and a history chart.
+- **Archive.** A separate IoT rule saves raw JSON messages in a private S3 bucket. I paused this rule after verifying that files were saved.
+- **Alerts.** An IoT rule invokes `TemperatureDiscordAlert` when a reading exceeds 25 °C. The function uses DynamoDB to limit alert attempts to one per device every ten minutes, then sends a Discord message through a webhook. A new reading above the threshold is needed to trigger the next alert after the pause.
 
-### MQTT topics and device management
+![Temperature alerts received in Discord](images/discord-alerts.png)
 
-| Topic | Purpose |
-`telemetry/sensor-c101-temp-01` | Periodic temperature readings |
-`events/sensor-c101-temp-01/button` | A `button_pressed` event when the onboard BOOT button is pressed |
+The alert function is saved in `lambda/temperature_discord_alert.py`. Its webhook URL is stored in the Lambda environment variable `DISCORD_WEBHOOK_URL`. A failed delivery also starts the ten-minute pause.
 
-The BOOT button is read on GPIO0. The firmware debounces the input and publishes when it detects a stable press. The button event is separate from the periodic temperature readings.
+## Device management
 
-AWS IoT Device Shadow stores the desired measurement interval. The device applies a valid `desired.intervalSeconds` value and reports the applied value in `reported.intervalSeconds`. On reconnect, it requests the saved shadow so the interval can be restored after a restart.
+| MQTT topic | Purpose |
+| --- | --- |
+| `telemetry/sensor-c101-temp-01` | Periodic temperature readings |
+| `events/sensor-c101-temp-01/button` | A debounced BOOT button event from GPIO0 |
+
+To change the interval, update `state.desired.intervalSeconds` in the device's Classic Shadow. The ESP32 accepts 10–3600 seconds and writes the applied value to `state.reported.intervalSeconds`. After reconnecting, it waits for its subscription acknowledgements before requesting the saved Shadow.
 
 ## Security
 
-- The device authenticates to AWS IoT Core with an X.509 certificate over TLS. Its IoT policy scopes MQTT actions to the topics the device needs.
-- The Lambda execution role has permission to query the temperature table. The IoT Rule uses a separate role to write measurements.
-- Keep `AwsConfig.h` and the device private key local. Check that the config file is ignored before committing.
-- API Gateway CORS allows browser requests from the configured dashboard origin. The current demo read endpoint is reachable without a sign-in. For a restricted deployment, require authentication for reading measurements and limit shadow updates to authorized operators.
+- The device uses an X.509 certificate and private key over TLS. Its IoT policy allows its specific client ID and required MQTT topics.
+- IAM roles grant each function and rule the permissions it needs. S3 public access is blocked.
+- `AwsConfig.h`, private keys and the Discord webhook URL stay outside GitHub.
+- The dashboard's demo read endpoint is public. Restricted access would require API authentication and authorization. CORS is configured for the dashboard origins.
 
 ## Run locally
 
-### ESP32 firmware
-
 1. Open `temperature_aws.ino` in Arduino IDE and select **ESP32-S3 Dev Module**.
-2. Install the project's dependencies, including ESP32MQTTClient, ArduinoJson and the DHT sensor library.
-3. Create a local `AwsConfig.h` with your IoT endpoint, client ID, MQTT topic, root CA, device certificate and matching private key. Configure Wi-Fi through the device setup flow and upload the sketch.
-4. Open Serial Monitor at **115200 baud** to check the Wi-Fi and MQTT connection.
-
-### Dashboard
-
-Set `apiUrl` in `dashboard/index.html` to the full API Gateway URL ending in `/measurements`. From the repository root, run:
+2. Install ESP32MQTTClient, ArduinoJson and the DHT sensor library with its dependencies.
+3. Create a local `AwsConfig.h` with your AWS endpoint, client ID, MQTT topic and certificates. Upload the sketch, configure Wi-Fi through the device setup flow and open Serial Monitor at **115200 baud**.
+4. Set `apiUrl` in `dashboard/index.html` to your API Gateway URL ending in `/measurements`. Allow `http://localhost:8000` in API Gateway CORS, then run the following from the repository root.
 
 ```bash
 cd dashboard
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://localhost:8000`. For the hosted dashboard, Amplify uses `dashboard` as its artifact base directory. API Gateway CORS includes the origin used to open the dashboard.
+Open [http://localhost:8000](http://localhost:8000). The AWS tables, rules, Lambda functions and API are configured separately in the AWS console.
 
-## Verification
+## What I tested
 
-| Check | Observed result |
+| Test | Result |
 | --- | --- |
-| ESP32 publishes temperature | The MQTT test client receives the sensor's JSON readings. |
-| IoT Rule stores readings | DynamoDB contains the sensor ID, reception timestamp, value and unit. |
-| Device Shadow applies and restores an interval | AWS shows the applied value in `reported`. After restart, the ESP32 retrieves the saved interval. |
-| BOOT button triggers an event | The MQTT test client receives `button_pressed` on the event topic. |
-| Dashboard reads stored data | `GET /measurements` returns JSON, and the published Amplify dashboard displays the latest reading and history. |
+| Telemetry and dashboard | Readings reached IoT Core, were stored in DynamoDB and appeared on the Amplify dashboard. |
+| S3 archive | A downloaded JSON file contained a 25.3 °C reading. |
+| Device Shadow | The interval changed to 120 seconds and was restored after a restart. |
+| BOOT button | The MQTT test client received a button event. |
+| Discord alert | Both a manual Lambda test and live telemetry produced an alert. |
+| Alert pause | A second Lambda test returned `Alert skipped: cooldown active`. |
 
-## Design trade-offs
+Test screenshots are available for the [S3 archive](images/s3-archive-test.png) and [alert pause](images/discord-cooldown.png).
 
-**Scaling.** At one measurement every 120 seconds, one sensor produces 720 readings per day. One hundred sensors would produce 72,000. The current Lambda query is tied to a single device ID. A multi-room version would accept an authorized device selection, provision credentials per device, and review database capacity and API traffic based on the expected workload.
+## Design choices
 
-**Storage.** DynamoDB supports querying the recent readings for a specific device in timestamp order. S3 is an alternative for archiving batches of raw readings. Serving recent per-device history from archived files would require an additional query or processing step.
+**Storage.** DynamoDB lets the API query recent readings by device and timestamp. S3 stores raw files for archiving. At a larger scale, I would batch readings and choose retention and storage classes based on how often the data is needed. This would separate frequently accessed hot data from older warm and cold data.
 
-**Visualization.** The custom dashboard is built around a single task: checking one room's latest temperature and recent history. A tool such as Grafana would be an alternative if the operators needed more configurable views across many rooms.
+**Scaling.** At a 120-second interval, one sensor produces 720 readings per day. One hundred sensors would produce 72,000. Supporting more rooms would require credentials per device, broader routing rules, authorized device selection in the API and capacity planning. The alert table already applies the pause per device across Lambda invocations.
 
-### S3 archive test
+**Costs and limitations.** The alert table uses 1 provisioned read unit and 1 write unit, with auto scaling off. I set a 5 USD budget for notifications, but costs can exceed that amount. Qualifying readings still invoke Lambda during the alert pause. For a production deployment, I would review sensor accuracy, missing readings, alert delivery retries and access control. Grafana could provide more configurable views across multiple rooms.
 
-I added a separate AWS IoT Core rule to archive raw MQTT telemetry in a
-private Amazon S3 bucket. I verified the flow by downloading a timestamped
-JSON file containing a 25.3 °C reading from `sensor-c101-temp-01`.
-
-DynamoDB serves the dashboard because the API can query readings by device
-and timestamp. S3 stores the original MQTT payloads as files for archiving.
-
-![Temperature reading saved as JSON in Amazon S3](images/s3-archive-test.png)
-
-### Author 
+## Author
 Sally Altaie
