@@ -257,16 +257,6 @@ void onMqttConnect(esp_mqtt_client_handle_t client) {
         Serial.println(payload.c_str());
       }
   );
-
-  // Request the current shadow after subscribing to the response topics.
-  mqttClient.publish(
-      "$aws/things/sensor-c101-temp-01/shadow/get",
-      "",
-      0,
-      false
-  );
-
-  Serial.println("Requesting saved shadow...");
 }
 
 void handleMQTT(
@@ -275,8 +265,54 @@ void handleMQTT(
     int32_t eventId,
     void* eventData
 ) {
+
   auto event =
       static_cast<esp_mqtt_event_handle_t>(eventData);
 
+  if (!mqttClient.isMyTurn(event->client)) {
+    return;
+  }
+
+  static unsigned int confirmedSubscriptions = 0;
+  constexpr unsigned int requiredSubscriptions = 3;
+
+  // Reset the count for each new connection.
+  if (event->event_id == MQTT_EVENT_CONNECTED ||
+      event->event_id == MQTT_EVENT_DISCONNECTED) {
+    confirmedSubscriptions = 0;
+  }
+
+  // Keep forwarding events to the MQTT library.
   mqttClient.onEventCallback(event);
+
+  if (event->event_id != MQTT_EVENT_SUBSCRIBED) {
+    return;
+  }
+
+  if (confirmedSubscriptions >= requiredSubscriptions) {
+    return;
+  }
+
+  confirmedSubscriptions++;
+
+  Serial.print("MQTT subscription acknowledged: ");
+  Serial.println(confirmedSubscriptions);
+
+  if (confirmedSubscriptions < requiredSubscriptions) {
+    return;
+  }
+
+  // Request the shadow after all three subscription acknowledgements.
+  const bool sent = mqttClient.publish(
+      "$aws/things/sensor-c101-temp-01/shadow/get",
+      "{}",
+      1,
+      false
+  );
+
+  if (sent) {
+    Serial.println("Requesting saved shadow...");
+  } else {
+    Serial.println("Could not submit shadow request.");
+  }
 }
