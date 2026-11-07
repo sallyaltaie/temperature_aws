@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram id="temperature-architecture" name="Temperature Monitor">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1600" pageHeight="1115" background="none">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="history" value="" vertex="1" parent="1" style="rounded=1;arcSize=4;fillColor=#f0fdfa;strokeColor=#99d9d2;">
+          <mxGeometry as="geometry" x="30" y="430" width="500" height="665" />
+        </mxCell>
+        <mxCell id="archive" value="" vertex="1" parent="1" style="rounded=1;arcSize=4;fillColor=#f1f5f9;strokeColor=#cbd5e1;">
+          <mxGeometry as="geometry" x="550" y="430" width="500" height="665" />
+        </mxCell>
+        <mxCell id="alerts" value="" vertex="1" parent="1" style="rounded=1;arcSize=4;fillColor=#fff7ed;strokeColor=#fed7aa;">
+          <mxGeometry as="geometry" x="1070" y="430" width="500" height="665" />
+        </mxCell>
+        <mxCell id="sensor-esp" edge="1" parent="1" source="sensor" target="esp" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=1.0;exitY=0.49411764705882355;entryX=0.0;entryY=0.49411764705882355;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="esp-iot" edge="1" parent="1" source="esp" target="iot" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=1.0;exitY=0.49411764705882355;entryX=0.0;entryY=0.49411764705882355;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="boot-esp" edge="1" parent="1" source="boot" target="esp" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=0.5;exitY=0.0;entryX=0.5;entryY=1.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iot-shadow" edge="1" parent="1" source="iot" target="shadow" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#b45309;exitX=1.0;exitY=0.49411764705882355;entryX=0.0;entryY=0.49411764705882355;startArrow=block;startFill=1;dashed=1;dashPattern=5 4;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iot-to-history" edge="1" parent="1" source="iot" target="measurement-rule" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=0.5;exitY=1.0;entryX=0.9210526315789473;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="790" y="400" />
+              <mxPoint x="440" y="400" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iot-to-archive" edge="1" parent="1" source="iot" target="archive-rule" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=0.5;exitY=1.0;entryX=0.9210526315789473;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="790" y="400" />
+              <mxPoint x="960" y="400" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iot-to-alerts" edge="1" parent="1" source="iot" target="alert-rule" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=0.5;exitY=1.0;entryX=0.9210526315789473;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="790" y="400" />
+              <mxPoint x="1480" y="400" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rule-write" edge="1" parent="1" source="measurement-rule" target="measurements" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rule-archive" edge="1" parent="1" source="archive-rule" target="s3" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#64748b;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rule-invoke" edge="1" parent="1" source="alert-rule" target="alert-lambda" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#c2410c;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="query" edge="1" parent="1" source="read-lambda" target="measurements" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#0f766e;exitX=0.5;exitY=0.0;entryX=0.5;entryY=1.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="api-invoke" edge="1" parent="1" source="api" target="read-lambda" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#0f766e;exitX=0.5;exitY=0.0;entryX=0.5;entryY=1.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="browser-get" edge="1" parent="1" source="dashboard" target="api" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#0f766e;exitX=0.5;exitY=0.0;entryX=0.5;entryY=1.0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="reserve" edge="1" parent="1" source="alert-lambda" target="alert-state" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#c2410c;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;startArrow=block;startFill=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="send-discord" edge="1" parent="1" source="alert-lambda" target="discord" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#c2410c;exitX=0.0;exitY=0.49411764705882355;entryX=0.0;entryY=0.49333333333333335;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1100" y="662" />
+              <mxPoint x="1100" y="1022" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sensor" value="&lt;b&gt;DHT11&lt;/b&gt;&lt;br&gt;Temperature sensor" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;">
+          <mxGeometry as="geometry" x="50" y="180" width="180" height="85" />
+        </mxCell>
+        <mxCell id="esp" value="&lt;b&gt;ESP32-S3&lt;/b&gt;&lt;br&gt;Read and publish" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#eff6ff;strokeColor=#60a5fa;spacing=6;">
+          <mxGeometry as="geometry" x="310" y="180" width="230" height="85" />
+        </mxCell>
+        <mxCell id="iot" value="&lt;b&gt;AWS IoT Core&lt;/b&gt;&lt;br&gt;Receive MQTT data" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#eef2ff;strokeColor=#818cf8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="650" y="180" width="280" height="85" />
+        </mxCell>
+        <mxCell id="iot-icon" value="" vertex="1" parent="iot" style="shape=mxgraph.aws4.iot_core;fillColor=#7aa116;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="17.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="shadow" value="&lt;b&gt;Device Shadow&lt;/b&gt;&lt;br&gt;Change the measurement interval" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#fff7ed;strokeColor=#fdba74;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="1090" y="180" width="410" height="85" />
+        </mxCell>
+        <mxCell id="shadow-icon" value="" vertex="1" parent="shadow" style="shape=mxgraph.aws4.shadow;fillColor=#7aa116;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="17.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="boot" value="&lt;b&gt;BOOT button&lt;/b&gt;&lt;br&gt;GPIO0 · button_pressed" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;">
+          <mxGeometry as="geometry" x="310" y="315" width="230" height="65" />
+        </mxCell>
+        <mxCell id="measurement-rule" value="&lt;b&gt;IoT rule&lt;/b&gt;&lt;br&gt;Add receivedAt timestamp" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="90" y="500" width="380" height="75" />
+        </mxCell>
+        <mxCell id="measurement-rule-icon" value="" vertex="1" parent="measurement-rule" style="shape=mxgraph.aws4.rule;fillColor=#7aa116;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="12.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="measurements" value="&lt;b&gt;DynamoDB&lt;/b&gt;&lt;br&gt;Save temperature history" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="90" y="620" width="380" height="85" />
+        </mxCell>
+        <mxCell id="measurements-icon" value="" vertex="1" parent="measurements" style="shape=mxgraph.aws4.dynamodb;fillColor=#8c4fff;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="17.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="read-lambda" value="&lt;b&gt;AWS Lambda&lt;/b&gt;&lt;br&gt;Read the latest 50 readings" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="90" y="750" width="380" height="75" />
+        </mxCell>
+        <mxCell id="read-lambda-icon" value="" vertex="1" parent="read-lambda" style="shape=mxgraph.aws4.lambda;fillColor=#ed7100;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="12.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="api" value="&lt;b&gt;API Gateway&lt;/b&gt;&lt;br&gt;GET /measurements" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="90" y="865" width="380" height="65" />
+        </mxCell>
+        <mxCell id="api-icon" value="" vertex="1" parent="api" style="shape=mxgraph.aws4.api_gateway;fillColor=#e7157b;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="7.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="dashboard" value="&lt;b&gt;AWS Amplify&lt;/b&gt;&lt;br&gt;Host the web dashboard" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ccfbf1;strokeColor=#2dd4bf;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="90" y="985" width="380" height="75" />
+        </mxCell>
+        <mxCell id="dashboard-icon" value="" vertex="1" parent="dashboard" style="shape=mxgraph.aws4.amplify;fillColor=#e7157b;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="12.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="archive-rule" value="&lt;b&gt;IoT rule&lt;/b&gt;&lt;br&gt;Save raw telemetry as JSON" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="610" y="500" width="380" height="75" />
+        </mxCell>
+        <mxCell id="archive-rule-icon" value="" vertex="1" parent="archive-rule" style="shape=mxgraph.aws4.rule;fillColor=#7aa116;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="12.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;Amazon S3&lt;/b&gt;&lt;br&gt;Save raw JSON files" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="610" y="620" width="380" height="85" />
+        </mxCell>
+        <mxCell id="s3-icon" value="" vertex="1" parent="s3" style="shape=mxgraph.aws4.s3;fillColor=#7aa116;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="17.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="alert-rule" value="&lt;b&gt;IoT rule&lt;/b&gt;&lt;br&gt;Temperature &amp;gt; 25 °C" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="1130" y="500" width="380" height="75" />
+        </mxCell>
+        <mxCell id="alert-rule-icon" value="" vertex="1" parent="alert-rule" style="shape=mxgraph.aws4.rule;fillColor=#7aa116;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="12.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="alert-lambda" value="&lt;b&gt;AWS Lambda&lt;/b&gt;&lt;br&gt;Check whether an alert is allowed" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="1130" y="620" width="380" height="85" />
+        </mxCell>
+        <mxCell id="alert-lambda-icon" value="" vertex="1" parent="alert-lambda" style="shape=mxgraph.aws4.lambda;fillColor=#ed7100;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="17.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="alert-state" value="&lt;b&gt;DynamoDB&lt;/b&gt;&lt;br&gt;Remember the next alert time" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#94a3b8;spacing=6;align=left;spacingLeft=95;spacingRight=10;">
+          <mxGeometry as="geometry" x="1130" y="765" width="380" height="85" />
+        </mxCell>
+        <mxCell id="alert-state-icon" value="" vertex="1" parent="alert-state" style="shape=mxgraph.aws4.dynamodb;fillColor=#8c4fff;strokeColor=none;aspect=fixed;">
+          <mxGeometry as="geometry" x="18" y="17.5" width="50" height="50" />
+        </mxCell>
+        <mxCell id="discord" value="&lt;b&gt;Discord · external service&lt;/b&gt;&lt;br&gt;Post to temperature-alerts" vertex="1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#0f172a;fillColor=#eef2ff;strokeColor=#818cf8;spacing=6;">
+          <mxGeometry as="geometry" x="1130" y="985" width="380" height="75" />
+        </mxCell>
+        <mxCell id="title" value="Temperature Monitor" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=32;fontColor=#0f172a;fontStyle=1;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="40" y="28" width="1500" height="42" />
+        </mxCell>
+        <mxCell id="subtitle" value="Sensor readings, storage, dashboard and alerts" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#475569;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="40" y="77" width="1500" height="28" />
+        </mxCell>
+        <mxCell id="connection-title" value="READ TEMPERATURE AND CHANGE THE INTERVAL" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#475569;fontStyle=1;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="50" y="130" width="1490" height="26" />
+        </mxCell>
+        <mxCell id="sensor-esp-label" value="GPIO48" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64748b;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="160" y="189" width="220" height="26" />
+        </mxCell>
+        <mxCell id="esp-iot-label" value="MQTT / TLS" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64748b;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="485" y="189" width="220" height="26" />
+        </mxCell>
+        <mxCell id="iot-shadow-label" value="Get / delta / report" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#b45309;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="900" y="189" width="220" height="26" />
+        </mxCell>
+        <mxCell id="device-topic" value="Telemetry topic&lt;br&gt;telemetry/sensor-c101-temp-01" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#475569;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="850" y="340" width="500" height="50" />
+        </mxCell>
+        <mxCell id="shadow-note" value="The device confirms the new interval." vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#92400e;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="1090" y="285" width="410" height="60" />
+        </mxCell>
+        <mxCell id="history-title" value="1  STORE AND VIEW" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#115e59;fontStyle=1;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="55" y="448" width="450" height="30" />
+        </mxCell>
+        <mxCell id="archive-title" value="2  ARCHIVE" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#334155;fontStyle=1;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="575" y="448" width="450" height="30" />
+        </mxCell>
+        <mxCell id="alerts-title" value="3  SEND AN ALERT" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#9a3412;fontStyle=1;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="1095" y="448" width="450" height="30" />
+        </mxCell>
+        <mxCell id="archive-note" value="Private bucket.&lt;br&gt;Archive tested; rule now paused." vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#475569;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="610" y="755" width="380" height="180" />
+        </mxCell>
+        <mxCell id="cooldown-note" value="At most one attempt per device&lt;br&gt;every 10 minutes." vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#9a3412;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="1150" y="880" width="340" height="75" />
+        </mxCell>
+        <mxCell id="rule-write-label" value="Write" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64748b;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="220" y="586" width="220" height="26" />
+        </mxCell>
+        <mxCell id="rule-archive-label" value="Write JSON" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64748b;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="760" y="586" width="220" height="26" />
+        </mxCell>
+        <mxCell id="rule-invoke-label" value="Invoke" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#c2410c;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="1260" y="586" width="220" height="26" />
+        </mxCell>
+        <mxCell id="query-label" value="Query latest 50" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#0f766e;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="265" y="718" width="220" height="26" />
+        </mxCell>
+        <mxCell id="api-invoke-label" value="Invoke" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#0f766e;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="220" y="834" width="220" height="26" />
+        </mxCell>
+        <mxCell id="browser-get-label" value="HTTPS request" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#0f766e;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="260" y="946" width="220" height="26" />
+        </mxCell>
+        <mxCell id="reserve-label" value="Check / reserve" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#c2410c;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="1285" y="724" width="220" height="26" />
+        </mxCell>
+        <mxCell id="webhook-label" value="If allowed: send a Discord message" vertex="1" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#c2410c;fontStyle=0;fillColor=none;strokeColor=none;">
+          <mxGeometry as="geometry" x="1138" y="947" width="365" height="26" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

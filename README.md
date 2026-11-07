@@ -4,7 +4,7 @@ I built a classroom temperature monitor with an ESP32-S3 and a DHT11 sensor. A w
 
 ## How it works
 
-![Temperature Monitor architecture](docs/temperature-monitor-architecture.svg)
+![Temperature Monitor architecture](docs/temp-monitor-architecture.svg)
 
 The DHT11 connects to GPIO48 on the ESP32-S3. The ESP32 publishes JSON readings over Wi-Fi to AWS IoT Core using MQTT with TLS.
 
