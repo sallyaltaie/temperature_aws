@@ -16,3 +16,14 @@ build/
 
 # Local AWS IoT credentials and certificates
 /AwsConfig.h
+
+# Dependencies and generated files
+node_modules/
+.amplify/
+dist/
+amplify_outputs.json
+
+# Local environment variables
+.env
+.env.*
+!.env.example
