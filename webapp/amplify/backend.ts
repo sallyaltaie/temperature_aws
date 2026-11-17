@@ -6,12 +6,14 @@ import { auth } from './auth/resource';
 import { data } from './data/resource';
 import { updateDeviceShadow } from './functions/updateDeviceShadow/resource';
 import { storeDeviceShadow } from './functions/storeDeviceShadow/resource';
+import { graphqlIoTCoreTelemetry } from './functions/graphqlIoTCoreTelemetry/resource';
 
 const backend = defineBackend({
   auth,
   data,
   updateDeviceShadow,
   storeDeviceShadow,
+  graphqlIoTCoreTelemetry,
 });
 
 const shadowFunction =
