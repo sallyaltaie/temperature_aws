@@ -6,6 +6,7 @@ import {
 
 import { updateDeviceShadow } from '../functions/updateDeviceShadow/resource';
 import { storeDeviceShadow } from '../functions/storeDeviceShadow/resource';
+import { graphqlIoTCoreTelemetry } from '../functions/graphqlIoTCoreTelemetry/resource';
 
 const schema = a
   .schema({
@@ -42,9 +43,10 @@ const schema = a
       .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(updateDeviceShadow)),
   })
-    .authorization((allow) => [
+  .authorization((allow) => [
     allow.resource(updateDeviceShadow).to(['query']),
     allow.resource(storeDeviceShadow).to(['query', 'mutate']),
+    allow.resource(graphqlIoTCoreTelemetry).to(['query', 'mutate']),
   ]);
 
 export type Schema = ClientSchema<typeof schema>;
