@@ -111,7 +111,9 @@ Amplify Hosting deploys the backend and builds the frontend using amplify.yml. T
 
 A short demonstration of the dashboard, temperature history and remote interval updates.
 
-<!-- Paste the GitHub-uploaded video URL here. -->
+
+
+
 
 ## What I tested
 
