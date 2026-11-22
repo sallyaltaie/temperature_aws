@@ -98,7 +98,7 @@ npm run build
 
 Amplify Hosting uses `amplify.yml` for deployment. The Python functions and IoT rules are configured separately in **Frankfurt (`eu-central-1`)**.
 
-See [AWS setup and IoT rules](docs/aws/iot-rules.md) for details.
+See [AWS setup and IoT rules](docs/aws/iot-rules.json) for details.
 
 ## Security
 
