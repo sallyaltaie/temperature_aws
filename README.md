@@ -4,6 +4,10 @@ A home temperature monitor built with an **ESP32-S3**, a **DHT11 sensor** and **
 
 The React dashboard shows temperature readings and lets me change how often the sensor sends data.
 
+## Dashboard
+
+![Temperature dashboard showing readings and history](images/dashboard.png)
+
 ## Features
 
 - Email sign-in with Amazon Cognito.
