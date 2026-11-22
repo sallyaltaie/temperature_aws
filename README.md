@@ -1,146 +1,127 @@
 # Temperature Monitor
 
-I built a home temperature monitor with an ESP32-S3 and a DHT11 sensor. A React dashboard shows the latest temperature and recent history. Temperatures above 25 °C trigger a Discord alert, and the measurement interval can be changed remotely through AWS Device Shadow.
+A home temperature monitor built with an **ESP32-S3**, a **DHT11 sensor** and **AWS**.
+
+The React dashboard shows temperature readings and lets me change how often the sensor sends data.
+
+## Features
+
+- Email sign-in with Amazon Cognito.
+- Latest temperature, history chart and measurement table.
+- Lowest, highest and average temperature from the displayed readings.
+- Remote measurement interval changes through AWS Device Shadow.
+- Discord alerts when the temperature exceeds **25 °C**.
+- Discord notifications when the sensor connects or disconnects.
 
 ## How it works
 
-![Temperature Monitor architecture](docs/temp-monitor-architecture.svg)
+![Project architecture](docs/temp-monitor-architecture.svg)
 
-The DHT11 connects to GPIO48 on the ESP32-S3. The ESP32 publishes JSON readings over Wi-Fi to AWS IoT Core using MQTT with TLS.
+1. The DHT11 measures temperature through GPIO48 on the ESP32.
+2. The ESP32 sends readings to AWS IoT Core using MQTT over TLS.
+3. An IoT rule invokes a Lambda function that saves readings through Amplify Data into DynamoDB.
+4. The dashboard accesses the user's data through AWS AppSync.
 
-- **Temperature history.** An IoT rule adds a reception timestamp and invokes `graphqlIoTCoreTelemetry`. The function looks up the registered device and saves the reading with its owner through Amplify Data into DynamoDB.
+Example message on `telemetry/sensor-c101-temp-01`:
 
-- **Dashboard.** The React application uses Amplify Data and AWS AppSync to access the signed-in user's devices and readings. It displays the latest temperature, a chart, a measurement table, and the lowest, highest and average temperature from the displayed readings.
+```json
+{
+  "deviceId": "sensor-c101-temp-01",
+  "value": 24.5,
+  "unit": "°C"
+}
+```
 
-- **Device Shadow.** The dashboard invokes `updateDeviceShadow` to request a new measurement interval. An IoT rule forwards Shadow updates to `storeDeviceShadow`, which saves the desired and reported values for the dashboard.
+### Changing the measurement interval
 
-- **Archive.** A separate IoT rule saves raw JSON messages in a private S3 bucket. I paused this rule after verifying that files were saved.
+The dashboard accepts **10–3600 seconds**.
 
-- **Alerts.** An IoT rule invokes `TemperatureDiscordAlert` when a reading exceeds 25 °C. The function uses DynamoDB to limit alert attempts to one per device every ten minutes, then sends a Discord message through a webhook. A new reading above the threshold is needed to trigger the next alert after the pause.
+- **Desired:** the interval requested by the user.
+- **Reported:** the interval the ESP32 confirms it has applied.
 
-![Temperature alerts received in Discord](images/discord-alerts.png)
+These values are stored in Device Shadow under `intervalSeconds`. The ESP32 retrieves its saved Shadow after reconnecting.
 
-The React dashboard in `webapp/` uses Amplify Data tables. The earlier static dashboard in `dashboard/` uses API Gateway and a separate DynamoDB table.
+### Discord notifications
 
-The alert function is saved in `lambda/temperature_discord_alert.py`. Its webhook URL is stored in the Lambda environment variable `DISCORD_WEBHOOK_URL`. A failed delivery also starts the ten-minute pause.
+Temperature alerts have a **ten-minute pause per device** between attempts. A failed delivery also starts the pause.
 
-## Device management
+Connection notifications use AWS IoT connection events. Before sending an offline notification, Lambda waits ten seconds and checks whether the sensor has reconnected.
 
-| MQTT topic | Purpose |
+The dashboard's Online/Offline status is different: it is calculated from the time of the latest reading. A sensor can be connected without sending measurements.
+
+## Project structure
+
+| Path | Purpose |
 | --- | --- |
-| `telemetry/sensor-c101-temp-01` | Periodic temperature readings |
-| `events/sensor-c101-temp-01/button` | A debounced BOOT button event from GPIO0 |
-
-The device is registered in the dashboard under `sensor-c101-temp-01`.
-
-To change the interval, enter a value between **10 and 3600 seconds** in the dashboard. The backend checks device ownership and updates `state.desired.intervalSeconds` in the device's Classic Shadow.
-
-The ESP32 applies the interval and writes the value to `state.reported.intervalSeconds`. The dashboard displays both values so the user can see whether the change has been confirmed.
-
-After reconnecting, the ESP32 waits for its subscription acknowledgements before requesting the saved Shadow.
-
-The dashboard also shows a reporting status:
-
-| Status | Meaning |
-| --- | --- |
-| Online | A measurement was received within three expected measurement intervals |
-| Offline | No measurement was received within that period |
-| Unknown | No measurement is available |
-
-This status is based on received measurements rather than a verified MQTT connection.
-
-## Security
-
-- The device uses an X.509 certificate and private key over TLS. Its IoT policy allows its specific client ID and required MQTT topics.
-
-- The React dashboard uses Amazon Cognito for email sign-in.
-
-- Amplify Data uses owner-based authorization to restrict access to device and telemetry records.
-
-- The interval update function checks device ownership before updating the Shadow.
-
-- IAM roles control the permissions available to functions and rules. S3 public access is blocked.
-
-- `AwsConfig.h`, private keys and the Discord webhook URL stay outside GitHub.
-
-- Generated configuration files such as `amplify_outputs.json` and `.amplify/` are excluded from Git.
-
-- The earlier API Gateway demo read endpoint is public. The React application's Cognito sign-in does not protect that separate endpoint.
+| `temperature_aws.ino` and root C++ files | ESP32 firmware |
+| `webapp/src/` | React dashboard |
+| `webapp/amplify/` | Authentication, data models and backend functions |
+| `lambda/` | Python functions for Discord notifications |
+| `docs/aws/` | IoT rules, configuration and permissions |
+| `dashboard/` | Earlier static dashboard using API Gateway |
 
 ## Run locally
 
 ### ESP32
 
-1. Open `temperature_aws.ino` in Arduino IDE and select **ESP32-S3 Dev Module**.
+1. Open `temperature_aws.ino` in Arduino IDE.
+2. Select **ESP32-S3 Dev Module**.
+3. Install ESP32MQTTClient, ArduinoJson and the DHT sensor library with its dependencies.
+4. Create a local `AwsConfig.h` with your AWS endpoint and device credentials.
+5. Upload the sketch and open Serial Monitor at **115200 baud**.
 
-2. Install ESP32MQTTClient, ArduinoJson and the DHT sensor library with its dependencies.
+If Wi-Fi setup fails, connect to `Sally-ESP-Setup` and open `http://192.168.4.1`. BLE configuration is also available.
 
-3. Create a local `AwsConfig.h` with your AWS endpoint, client ID, MQTT topic and certificates.
+### Dashboard
 
-4. Upload the sketch, configure Wi-Fi through the device setup flow and open Serial Monitor at **115200 baud**.
+The Amplify backend must already be deployed. Download its branch-specific `amplify_outputs.json` and place it in `webapp/`.
 
-### React dashboard
-
-The Amplify backend must already be deployed. Download `amplify_outputs.json` from the correct Amplify branch's deployed backend resources and place it in `webapp/`.
-
-Run the following from the repository root:
+From the repository root:
 
 ```bash
-
 cd webapp
-
 npm ci
-
 npm run dev
-
 ```
 
-Open the local address printed by Vite, sign in and register the existing device ID. The sensor must be publishing, and the IoT rules must target the deployed Lambda functions.
+Sign in with the account that owns `sensor-c101-temp-01`. Register the device if it has not already been registered.
 
-To check the frontend production build, run this inside `webapp/`:
+To build the frontend:
 
 ```bash
-
 npm run build
-
 ```
 
-Amplify Hosting deploys the backend and builds the frontend using amplify.yml. The IoT routing rules are configured separately in AWS.
+Amplify Hosting uses `amplify.yml` for deployment. The Python functions and IoT rules are configured separately in **Frankfurt (`eu-central-1`)**.
 
-## Demo
+See [AWS setup and IoT rules](docs/aws/iot-rules.md) for details.
 
-A short demonstration of the dashboard, temperature history and remote interval updates.
+## Security
 
+- MQTT communication uses TLS and an X.509 device certificate.
+- IoT policies and IAM roles restrict resource access.
+- Cognito and owner-based authorization protect the React application's data.
+- Interval updates require a device ownership check.
+- Private keys, `AwsConfig.h` and Discord webhook URLs stay outside Git.
+- S3 public access is blocked.
 
+Dashboard registration does not prove physical ownership or create an IoT Thing. Secure device claiming is a future improvement.
 
+The earlier API Gateway demo endpoint is public and is separate from the authenticated React application.
 
+## Tests and limitations
 
-## What I tested
+I verified real readings in the dashboard, interval updates and restoration after restart, BOOT button events, Discord temperature alerts, the alert pause, and online/offline notifications.
 
-| Test | Result |
-| --- | --- |
-| Telemetry and React dashboard | Real readings reached IoT Core, were saved through Amplify Data and appeared in the dashboard |
-| Authentication | A user could sign in and register the device |
-| Device Shadow | The dashboard showed 120 seconds in both desired and reported state |
-| Restart | The ESP32 restored its saved measurement interval |
-| S3 archive | A downloaded JSON file contained a 25.3 °C reading |
-| BOOT button | The MQTT test client received a button event |
-| Discord alert | Both a manual Lambda test and live telemetry produced an alert |
-| Alert pause | A second Lambda test returned `Alert skipped: cooldown active` |
-| Build and deployment | The frontend built locally and the Amplify application was deployed |
+S3 archiving was tested successfully; its rule is currently paused.
 
-Test screenshots are available for the [S3 archive](images/s3-archive-test.png) and [alert pause](images/discord-cooldown.png).
+The dashboard displays up to **50 most recent loaded readings**. This does not delete older data or limit database fetching to 50 records.
 
-## Design choices
+The project currently supports one home sensor. Measurements are not queued locally during outages, and reliable notification retries are not implemented. A 5 USD budget notification is configured, but it is not a spending cap.
 
-**Storage.** Amplify Data stores device records and temperature readings in DynamoDB. The dashboard presents up to 50 most recent readings from its loaded data. This display limit does not delete older records or guarantee that only 50 records are fetched. S3 archiving was tested separately, and automatic retention and archiving have not been implemented. At a larger scale, I would choose retention periods and storage classes based on how often data is needed, separating frequently accessed hot data from older warm and cold data.
-
-**Visualization.** The dashboard uses Chart.js to display temperature changes over time. A table shows individual readings, while summary cards show the lowest, highest and average temperature for the displayed data. A green background, white cards and dark text give the interface a consistent appearance.
-
-**Scaling.** At a 120-second interval, one sensor produces 720 readings per day. Ten sensors would produce 7,200. Supporting more rooms would require an ID, certificate and policy for each device, routing rules covering the additional devices, and a dashboard that supports multiple sensors. The current dashboard targets one home sensor. The alert table already applies the pause per device across Lambda invocations.
-
-**Costs and limitations.** The alert table uses 1 provisioned read unit and 1 write unit, with auto scaling off. I set a 5 USD budget for notifications, but this is not a spending cap. Qualifying readings still invoke Lambda during the alert pause. The current alert checks temperatures above 25 °C; a lower-temperature alert remains a planned improvement. Further development would include reviewing sensor accuracy, missing readings, alert delivery retries and data retention.
+Test images: [temperature alert](images/discord-alerts.png), [alert pause](images/discord-cooldown.png) and [S3 archive](images/s3-archive-test.png).
 
 ## Author
 
-Sally Altaie
+Sally Altaie  
+
