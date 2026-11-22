@@ -1,0 +1,124 @@
+# AWS IoT rules and connection notifications
+
+These resources are configured separately in the AWS console in **eu-central-1**. The Amplify deployment does not create these rules or the Python functions.
+
+Each Lambda action needs permission for the relevant IoT rule to invoke its target function. Keep that permission scoped to the rule ARN and AWS account.
+
+## Store temperature readings in Amplify
+
+Target: the deployed Amplify `graphqlIoTCoreTelemetry` function.
+
+```sql
+SELECT topic(2) AS deviceId,
+       value,
+       unit,
+       timestamp() AS receivedAt
+FROM 'telemetry/sensor-c101-temp-01'
+```
+
+## Store Device Shadow updates
+
+Target: the deployed Amplify `storeDeviceShadow` function.
+
+```sql
+SELECT current.state.desired AS shadow_desired,
+       current.state.reported AS shadow_reported,
+       topic(3) AS deviceId
+FROM '$aws/things/sensor-c101-temp-01/shadow/update/documents'
+```
+
+## Temperature alerts
+
+Target: `TemperatureDiscordAlert`.
+
+Source: `lambda/temperature_discord_alert.py`.
+
+```sql
+SELECT deviceId, value, unit
+FROM 'telemetry/sensor-c101-temp-01'
+WHERE value > 25
+```
+
+The function uses the `TemperatureAlertState` table with a String partition key named `deviceId`.
+
+Its execution role needs:
+
+- Basic Lambda logging permissions.
+- `dynamodb:UpdateItem` on `TemperatureAlertState`.
+
+Configure `DISCORD_WEBHOOK_URL` as a Lambda environment variable.
+
+When the source is pasted into the console's `lambda_function.py`, use handler `lambda_function.lambda_handler`.
+
+## Connection notifications
+
+Rule name: `TemperatureConnectionStatus`.
+
+SQL version: **2016-03-23**.
+
+```sql
+SELECT clientId, eventType, timestamp
+FROM '$aws/events/presence/+/sensor-c101-temp-01'
+WHERE eventType = 'connected'
+   OR eventType = 'disconnected'
+```
+
+### Lambda configuration
+
+| Setting | Value |
+| --- | --- |
+| Function | `TemperatureStatusDiscord` |
+| Runtime | Python 3.13 |
+| Memory | 128 MB |
+| Timeout | 30 seconds |
+| Source | `lambda/temperature_status_discord.py` |
+
+When pasted into `lambda_function.py` in the AWS console, use handler `lambda_function.lambda_handler`.
+
+Compare the saved source with the console before replacing any later changes.
+
+### Environment variables
+
+| Name | Value |
+| --- | --- |
+| `TABLE_NAME` | `TemperatureDeviceStatus` |
+| `DEVICE_ID` | `sensor-c101-temp-01` |
+| `DISCORD_WEBHOOK_URL` | Your private Discord webhook URL |
+
+### DynamoDB configuration
+
+| Setting | Value |
+| --- | --- |
+| Table | `TemperatureDeviceStatus` |
+| Partition key | `deviceId`, String |
+| Sort key | None |
+| Provisioned read capacity | 1 unit |
+| Provisioned write capacity | 1 unit |
+| Auto scaling | Disabled |
+
+The capacity settings are not a guarantee of free usage.
+
+Attach `status-lambda-policy.json` to the function's execution role alongside basic Lambda logging permissions. Adjust the ARN when using another AWS account or region.
+
+Leave concurrency at its default so connection events can run while a disconnected invocation waits.
+
+### Behaviour and limitations
+
+The function ignores events with duplicate or older timestamps.
+
+Before sending an offline notification, it waits ten seconds and reads the latest stored state to check for a reconnection. The delay starts when Lambda handles the event, after AWS detects the disconnect.
+
+This prototype does not guarantee exactly-once delivery. Status is saved before Discord is called, so a failed delivery may not be successfully retried because the event is already stored. A reconnection can also occur immediately after the final status check.
+
+A delayed queue and durable delivery tracking would be possible improvements.
+
+## Manual verification
+
+1. Subscribe in the MQTT test client to `$aws/events/presence/+/sensor-c101-temp-01`.
+2. Connect the ESP32 and check for an online notification in Discord.
+3. Disconnect USB and leave the device disconnected.
+4. Wait until AWS emits `disconnected`, then allow at least ten more seconds for the function.
+5. Reconnect and check for an online notification.
+6. If something fails, inspect CloudWatch logs and the item in `TemperatureDeviceStatus`.
+
+Do not publish to the wildcard topic. AWS emits the connection events automatically.
